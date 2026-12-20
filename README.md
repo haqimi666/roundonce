@@ -37,6 +37,14 @@ println(a.mean().unwrap()) // 3002399751580331
 println(a.total() / 3.0)   // 3002399751580330.5
 ```
 
+### Try the split yourself
+
+The [offline lab](https://github.com/haqimi666/roundonce/tree/main/lab)
+lets you move a batch boundary and compare raw bits. Run
+`python lab/build.py` from the checkout, then open
+`lab/_build/RoundOnce.html`. It includes the compiled library and five
+editable experiments with a Chinese interface.
+
 ## Pick a readout
 
 | Need | Call |

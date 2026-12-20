@@ -69,6 +69,16 @@ jobs:
           moon test . --target js --release
           moon info . && git diff --exit-code
           python3 verify_workers.py
+      - name: Verify the standalone floating-point lab
+        if: matrix.target == 'js'
+        working-directory: lab
+        run: |
+          moon fmt . --check
+          moon check . --target js --deny-warn
+          moon info . && git diff --exit-code
+          python3 build.py
+          node --check ui.mjs
+          node --test verify.mjs
       - name: Exchange checkpoints between Node and Wasm GC
         if: matrix.target == 'js'
         run: python3 checks/exchange.py

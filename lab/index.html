@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>RoundOnce · 浮点实验室</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="wrap row">
+    <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#244fd7"/><path d="M8 10h19L17 18l10 8H8" fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="3.3"/><circle cx="8" cy="18" r="2.5" fill="#b5f895"/></svg>RoundOnce<span>浮点实验室</span></div>
+    <div class="actions"><span class="status">本地计算</span><button class="text" id="helpButton"><span class="question">?</span>使用说明</button></div>
+  </div>
+</header>
+<main class="wrap">
+  <nav id="tabs" aria-label="选择实验"></nav>
+  <section class="intro">
+    <div>
+      <h1 id="title">哪一步丢掉了 1？</h1>
+      <p id="subtitle"></p>
+    </div>
+    <span id="format" class="format">64 位双精度</span>
+  </section>
+  <div class="workspace">
+    <section class="graph" aria-label="分批计算对照">
+      <div class="split">
+        <div class="row">
+          <h2>切分位置</h2>
+          <div class="switch"><button type="button" aria-label="向左移动切分线" id="prev">−</button><output id="cutLabel" for="cut"></output><button type="button" aria-label="向右移动切分线" id="next">+</button></div>
+        </div>
+        <div id="rail">
+          <div id="sequence" aria-label="按顺序排列的输入"></div>
+          <div id="divider" aria-hidden="true"><span>‹ ›</span></div>
+          <input type="range" id="cut" min="0" max="3" step="1" value="2" aria-label="切分位置">
+        </div>
+        <div class="legend row"><span id="batchA"></span><span id="railHint">拖动分界线或用方向键</span><span id="batchB"></span></div>
+      </div>
+      <section class="instrument" id="board" aria-label="计算结果">
+        <div class="meters">
+          <div class="meter standard">
+            <div class="meterName"><i></i><span id="plainTitle"></span></div>
+            <div class="number" id="plain"></div>
+            <div class="bitrow" id="plainBits" aria-hidden="true"></div>
+            <div class="word" id="plainWord"></div>
+          </div>
+          <div class="meter exact">
+            <div class="meterName"><i></i><span id="exactTitle"></span></div>
+            <div class="number" id="exact"></div>
+            <div class="bitrow" id="exactBits" aria-hidden="true"></div>
+            <div class="word" id="exactWord"></div>
+          </div>
+        </div>
+        <div class="boardFoot row"><span id="bitSummary"></span><span class="key"><i></i>该位为 1 <i></i>该位为 0</span></div>
+      </section>
+      <div id="resultStatus" class="sr" aria-live="polite"></div>
+      <div class="sweep">
+        <div class="row"><h2>全部切法</h2><span id="invariant"></span></div>
+        <div class="scroll"><div id="choices"></div></div>
+        <p id="sweepTip"></p>
+      </div>
+    </section>
+    <aside>
+      <section class="editor">
+        <div class="row"><h2>输入数据</h2><button class="text" id="reset">恢复示例</button></div>
+        <label id="hint" for="data"></label>
+        <textarea spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="4096" id="data" rows="5"></textarea>
+        <div id="queryWrap" hidden><label for="query">查询时刻</label><input maxlength="80" id="query" type="text" spellcheck="false"></div>
+        <div class="row editActions"><button id="rotate" class="subtle">首行移到末尾</button><span id="count"></span></div>
+        <div id="error" role="alert" hidden></div>
+      </section>
+      <section class="explain">
+        <h2 id="whyTitle">读懂这组结果</h2>
+        <p id="why"></p>
+        <p id="method"></p>
+      </section>
+      <div class="export">
+        <button class="primary" id="download"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>导出实验</button>
+        <button class="subtle" id="open">载入文件</button>
+        <input hidden type="file" id="file" accept=".json,application/json">
+      </div>
+      <p id="fileMessage" role="status"></p>
+    </aside>
+  </div>
+  <details class="records" id="records">
+    <summary>查看两批记录和合并状态<span id="recordId"></span></summary>
+    <p>每个批次都经过保存和恢复。下列单行文本可以交给仓库的 checkpoint 示例读取。</p>
+    <div id="frames"></div>
+  </details>
+  <footer><span>RoundOnce · MoonBit</span><span>输入按双精度读取，计算在浏览器内完成。</span></footer>
+</main>
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="row"><h2 id="helpTitle">怎样看这个实验</h2><button id="closeHelp" class="subtle">关闭</button></div>
+  <ol>
+    <li>先看对照结果，再拖动切分线。每列代表一行输入，切分线两边分别交给 A、B 两批。移到最左或最右时，其中一批为空。</li>
+    <li>两排小格从左到右依次是符号、指数和尾数。亮格为 1，暗格为 0。十六进制数字保留完整位模式。</li>
+    <li>选择下方任意一种切法，可以比较对应结果。每次编辑数据都会从头计算所有位置，逐字节检查合并状态。</li>
+    <li>导出文件包含输入、切分位置、当前结果和可复算记录。重新载入时只用原始输入和切分位置，从头运行计算。</li>
+  </ol>
+  <p>输入支持科学计数法。十进制转成双精度时发生的误差无法追回。结果超出目标精度范围时可能显示无穷大。</p>
+</dialog>
+<noscript>请启用 JavaScript 以运行本地实验。</noscript>
+<script type="module" src="ui.mjs"></script>
+</body>
+</html>

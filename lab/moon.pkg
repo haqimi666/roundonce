@@ -1,0 +1,11 @@
+import {
+  "haqimi666/roundonce",
+  "moonbitlang/core/string",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)
