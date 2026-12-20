@@ -42,6 +42,8 @@ println(a.total() / 3.0)   // 3002399751580330.5
 | Need | Call |
 | --- | --- |
 | One slice | `sum(xs)` or `mean(xs)` |
+| Matched slices | `dot(xs, ys)` returns `Ok(value)` or `Err(LengthMismatch)` |
+| A running dot product | `add_product(x, y)` or `add_products(xs, ys)` |
 | Several chunks | `Accumulator::new()`, then `add(x)` or `add_all(xs)` |
 | A partial result for another worker | `merge(other)` on the receiving state |
 | A separate branch | `copy()` before adding more terms |
@@ -58,11 +60,34 @@ A negative value that rounds to zero keeps its sign. An infinity dominates
 finite terms. Opposing infinities or any NaN yield NaN. Input order cannot
 recover an error already present in a source value or a rounded subtotal.
 
+## A small residual hidden by multiplication
+
+`moon run examples/residual` evaluates `(1 + h)(1 - h) - 1` with
+`h = 2^-27`. The exact residual is `-2^-54`. Rounding the product first
+gives 1, leaving a residual of 0.
+
+```mbt
+let h = 0x3e40000000000000UL.reinterpret_as_double() // 2^-27
+let r = @roundonce.Accumulator::new()
+r.add_product(1.0 + h, 1.0 - h)
+r.add(-1.0)
+println(r.total()) // -5.551115123125783e-17
+```
+
+A product counts as one term. For a dot product, `mean()` gives the mean
+of the exact products. A length mismatch reports the two sizes and leaves
+the destination untouched. Two empty slices give a zero dot product.
+Multiplying infinity by zero produces NaN. Finite products can cancel even
+if they exceed the Double range or fall below the smallest subnormal.
+
 ## How it works
 
 Each finite Double has an integer significand and a power of two.
 [Words](words.mbt) adds the significand at its bit offset in an array of
-32-bit words, propagating carries as needed. Positive and negative terms
+32-bit words, propagating carries as needed. [Products](product.mbt) use
+the low 32 and high 21 bits of each significand. Their partial products
+accumulate at the sum of the two input offsets in units of 2^-2148.
+Positive and negative terms
 have separate arrays. Merging adds the arrays and the counts. Readout
 subtracts the magnitudes, locates the adjacent representable values and
 [compares the exact remainder](rounding.mbt) to half the spacing.
@@ -83,7 +108,8 @@ python checks/verify.py
 ```
 
 The checker sends the original bit patterns and results of 2,048 five-way
-reductions to Python. It reconstructs each number with standard-library
+reductions to Python, plus two-way dot products, product means and mixed
+sums. It reconstructs each number with standard-library
 `Fraction` and compares the final binary64 encodings on Wasm GC and
 JavaScript. Unit tests also cover non-finite inputs, merging a state with
 itself, halfway cases, carry chains and cancellation across the full

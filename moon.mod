@@ -8,7 +8,13 @@ repository = "https://github.com/haqimi666/roundonce"
 
 license = "MIT"
 
-keywords = [ "floating-point", "summation", "reproducible", "numerics" ]
+keywords = [
+  "floating-point",
+  "summation",
+  "dot-product",
+  "reproducible",
+  "numerics",
+]
 
 preferred_target = "wasm-gc"
 

@@ -25,12 +25,19 @@ def check(target):
     if len(rows) != 2048:
         raise ValueError(f"expected 2048 rows, got {len(rows)}")
     for i, row in enumerate(rows):
-        *raw, total, mean = map(int, row.split())
-        s = sum(map(exact, raw), Fraction())
-        expected = nearest(s), nearest(s / len(raw))
-        if (total, mean) != expected:
-            raise AssertionError((i, raw, expected, (total, mean)))
-    print(f"{target}: {len(rows)} partitioned sums and means match Fraction")
+        *raw, total, mean, product, average, mixed = map(int, row.split())
+        n, remainder = divmod(len(raw), 2)
+        if remainder or not n:
+            raise ValueError(f"unpaired inputs at case {i}")
+        xs = list(map(exact, raw[:n]))
+        ys = list(map(exact, raw[n:]))
+        s = sum(xs, Fraction())
+        dot = sum((x * y for x, y in zip(xs, ys)), Fraction())
+        expected = tuple(map(nearest, (s, s / n, dot, dot / n, s + dot)))
+        got = total, mean, product, average, mixed
+        if got != expected:
+            raise AssertionError((i, raw, expected, got))
+    print(f"{target}: {len(rows)} cases, 5 readouts each match Fraction")
 
 
 if __name__ == "__main__":

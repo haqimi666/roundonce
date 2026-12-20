@@ -72,6 +72,39 @@ fn main {
       parts[0].count() == BigInt::from_int(xs.length()) else {
       abort("inconsistent partitions at case \{i}")
     }
-    println("\{input.to_string()}\{total} \{mean}")
+    let ys = Array::makei(xs.length(), j => {
+      match i % 5 {
+        0 => xs[xs.length() - 1 - j]
+        1 => if j % 2 == 0 { 0.5 } else { -0.5 }
+        2 => {
+          // Products near unity even when xs spans many binades.
+          let power = (xs[j].reinterpret_as_uint64() >> 52) & 0x7ffUL
+          let exponent = 2046UL - power
+          let sign_and_fraction = next() & 0x800fffffffffffffUL
+          (sign_and_fraction | (exponent << 52)).reinterpret_as_double()
+        }
+        _ => finite()
+      }
+    })
+    let products = @roundonce.Accumulator::new()
+    let tail = @roundonce.Accumulator::new()
+    let split = i % xs.length()
+    for j, y in ys {
+      input.write_string("\{y.reinterpret_as_uint64()} ")
+      let target = if j < split { products } else { tail }
+      target.add_product(xs[j], y)
+    }
+    products.merge(tail)
+    let product = products.total().reinterpret_as_uint64()
+    let average = products.mean().unwrap().reinterpret_as_uint64()
+    guard @roundonce.dot(xs, ys) is Ok(d) &&
+      d.reinterpret_as_uint64() == product else {
+      abort("inconsistent dot product at case \{i}")
+    }
+    products.merge(parts[0])
+    let mixed = products.total().reinterpret_as_uint64()
+    println(
+      "\{input.to_string()}\{total} \{mean} \{product} \{average} \{mixed}",
+    )
   }
 }
