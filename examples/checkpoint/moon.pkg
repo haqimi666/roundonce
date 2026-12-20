@@ -1,0 +1,7 @@
+import {
+  "haqimi666/roundonce",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")

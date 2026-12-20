@@ -36,3 +36,6 @@ jobs:
           moon check . --deny-warn --target "$BACKEND"
           moon info . && git diff --exit-code
           python3 verify.py "$BACKEND"
+      - name: Exchange checkpoints between Node and Wasm GC
+        if: matrix.target == 'js'
+        run: python3 checks/exchange.py

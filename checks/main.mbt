@@ -94,7 +94,16 @@ fn main {
       let target = if j < split { products } else { tail }
       target.add_product(xs[j], y)
     }
+    let saved = products.snapshot()
+    guard @roundonce.Accumulator::restore(saved) is Ok(resumed) &&
+      resumed.snapshot() == saved else {
+      abort("cannot restore product batch")
+    }
+    resumed.merge(tail)
     products.merge(tail)
+    guard resumed.snapshot() == products.snapshot() else {
+      abort("checkpoint changed the exact state")
+    }
     let product = products.total().reinterpret_as_uint64()
     let average = products.mean().unwrap().reinterpret_as_uint64()
     guard @roundonce.dot(xs, ys) is Ok(d) &&

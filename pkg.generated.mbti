@@ -29,12 +29,22 @@ pub fn Accumulator::from_array(ArrayView[Double]) -> Self
 pub fn Accumulator::mean(Self) -> Double?
 pub fn Accumulator::merge(Self, Self) -> Unit
 pub fn Accumulator::new() -> Self
+pub fn Accumulator::restore(String, limit? : Int32) -> Result[Self, SnapshotError]
+pub fn Accumulator::snapshot(Self) -> String
 pub fn Accumulator::total(Self) -> Double
 
 #derive(Eq, @debug.Debug)
 pub struct LengthMismatch {
   left : Int32
   right : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SnapshotError {
+  TooLong
+  BadFormat
+  BadChecksum
+  OutOfRange
 }
 
 // Type aliases

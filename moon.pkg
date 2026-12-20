@@ -1,1 +1,3 @@
-// The public package uses only built-in numeric and collection types.
+import {
+  "moonbitlang/core/string",
+}

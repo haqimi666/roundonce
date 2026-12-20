@@ -46,6 +46,7 @@ println(a.total() / 3.0)   // 3002399751580330.5
 | A running dot product | `add_product(x, y)` or `add_products(xs, ys)` |
 | Several chunks | `Accumulator::new()`, then `add(x)` or `add_all(xs)` |
 | A partial result for another worker | `merge(other)` on the receiving state |
+| A restart or process boundary | `snapshot()` and `Accumulator::restore(text)` |
 | A separate branch | `copy()` before adding more terms |
 | A display value | `total()`, `mean()` or `count()` at any point |
 
@@ -80,6 +81,13 @@ the destination untouched. Two empty slices give a zero dot product.
 Multiplying infinity by zero produces NaN. Finite products can cancel even
 if they exceed the Double range or fall below the smallest subnormal.
 
+## Restart in another process
+
+`moon run examples/checkpoint -- sum 1 0.5` prints
+`ro1:2:3p-1:107802ba`. Another worker can resume from that line. The
+[checkpoint guide](snapshots.md) walks through a Node to Wasm GC handoff
+and specifies the text format, limits and checks for damaged records.
+
 ## How it works
 
 Each finite Double has an integer significand and a power of two.
@@ -87,8 +95,8 @@ Each finite Double has an integer significand and a power of two.
 32-bit words, propagating carries as needed. [Products](product.mbt) use
 the low 32 and high 21 bits of each significand. Their partial products
 accumulate at the sum of the two input offsets in units of 2^-2148.
-Positive and negative terms
-have separate arrays. Merging adds the arrays and the counts. Readout
+Positive and negative terms have separate arrays. Merging adds the arrays
+and the counts. Readout
 subtracts the magnitudes, locates the adjacent representable values and
 [compares the exact remainder](rounding.mbt) to half the spacing.
 
@@ -105,6 +113,7 @@ moon check --deny-warn
 moon test
 moon test --target js --release
 python checks/verify.py
+python checks/exchange.py
 ```
 
 The checker sends the original bit patterns and results of 2,048 five-way
