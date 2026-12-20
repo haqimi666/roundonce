@@ -7,6 +7,49 @@ fn as_bits(value : Double?) -> String {
 }
 
 ///|
+/// Use the low word of each supplied input as another test pattern.
+/// Fold the all-ones exponent into the highest finite binade.
+fn narrow(x : Double) -> Float {
+  let word = x.reinterpret_as_uint64().to_uint()
+  let finite = if (word & 0x7f800000U) == 0x7f800000U {
+    word ^ 0x00800000U
+  } else {
+    word
+  }
+  Float::reinterpret_from_uint(finite)
+}
+
+///|
+fn mixed_frame(xs : Array[Double], ys : Array[Double]) -> String {
+  let f = xs.map(narrow)
+  let g = ys.map(narrow)
+  let mixed = @roundonce.Accumulator::new()
+  mixed.add_floats(f)
+  mixed.add_float_products(f, g).unwrap()
+  mixed.add(xs[0])
+  mixed.snapshot()
+}
+
+///|
+fn directions(state : @roundonce.Accumulator) -> String {
+  let out = StringBuilder()
+  let modes : Array[@roundonce.Rounding] = [
+    NearestEven,
+    TowardZero,
+    TowardNegative,
+    TowardPositive,
+  ]
+  for rounding in modes {
+    let sum = state.total(rounding~).reinterpret_as_uint64()
+    let mean = state.mean(rounding~).unwrap().reinterpret_as_uint64()
+    let small = state.total_f32(rounding~).reinterpret_as_uint()
+    let small_mean = state.mean_f32(rounding~).unwrap().reinterpret_as_uint()
+    out.write_string("\{sum} \{mean} \{small} \{small_mean} ")
+  }
+  out.to_string()
+}
+
+///|
 /// Send the actual input bits with the result. The checker does not need
 /// to trust the generator, reproduce its sequence or parse decimal floats.
 fn main {
@@ -119,6 +162,7 @@ fn main {
       abort("inconsistent dot product at case \{i}")
     }
     let exact_product = products.snapshot()
+    let rounds = directions(resumed)
     products.merge(parts[0])
     let mixed = products.total().reinterpret_as_uint64()
     let initial = @roundonce.Moments::from_array(xs[:split]).unwrap()
@@ -151,6 +195,8 @@ fn main {
       }
     }
     let summary = "\{cov} \{scov} \{r} \{fit}"
-    println("\{input.to_string()}\{sums} \{spread} \{summary} \{exact_product}")
+    println(
+      "\{input.to_string()}\{sums} \{spread} \{summary} \{rounds}\{exact_product} \{mixed_frame(xs,ys)}",
+    )
   }
 }

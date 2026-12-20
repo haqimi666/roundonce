@@ -56,10 +56,43 @@ Self-merge doubles the number of readings and their sum. Count is a
 A non-empty mean divides the exact sum by the count before rounding.
 This works even when the displayed sum overflows.
 
-Finite results round to nearest with ties to even. Exact zero becomes +0.
+By default, finite results round to nearest with ties to even. Exact zero becomes +0.
 A negative value that rounds to zero keeps its sign. An infinity dominates
-finite terms. Opposing infinities or any NaN yield NaN. Input order cannot
+finite terms. Opposing infinities or any NaN yield NaN. A NaN payload
+may change during conversion. Input order cannot
 recover an error already present in a source value or a rounded subtotal.
+
+## Round to the precision you need
+
+For a Float output, converting a rounded Double can introduce a second
+rounding error. Take 1, 2^-24 and 2^-80. All three fit in binary32.
+Their sum lies just above the midpoint between 1 and the next Float.
+A Double readout lands exactly on that midpoint. Converting it to Float
+then picks 1 by the even tie rule. Run `moon run examples/precision`.
+
+```text
+Via Double: 0x3f800000
+Direct:     0x3f800001
+Enclosure:  [0x3f800000, 0x3f800001]
+```
+
+Use `sum_f32` and `dot_f32` for Float slices. For batches, call
+`add_floats` or `add_float_products` on an accumulator. It can mix Float
+and Double inputs. All four readouts, `total()`, `mean()`, `total_f32()`
+and `mean_f32()`, accept an optional `rounding=` argument.
+
+| Mode | Finite result |
+| --- | --- |
+| `NearestEven` (default) | Nearest value, ties to even |
+| `TowardNegative` | Lower endpoint |
+| `TowardPositive` | Upper endpoint |
+| `TowardZero` | Endpoint of smaller magnitude |
+
+The endpoints coincide for exact results. At finite overflow the interval
+ends at an infinity on one side and the largest magnitude finite number
+on the other. An actual infinite input stays infinite under directed
+rounding. The interval encloses the reduction of the supplied binary
+values. Measurement error and earlier conversions are outside its scope.
 
 ## A small residual hidden by multiplication
 
@@ -94,7 +127,8 @@ println(s.variance().unwrap())            // 0.25
 println(s.variance(sample=true).unwrap()) // 0.3333333333333333
 ```
 
-`Moments` takes finite measurements. `add` and `add_all` report the
+`Moments` and `PairedMoments` take finite Doubles and use nearest-even
+rounding for statistical readouts. `add` and `add_all` report the
 zero-based row of a non-finite value and leave the state unchanged.
 `variance()` and `stddev()` default to population statistics. Passing
 `sample=true` requires at least two readings. Other readouts except
@@ -176,7 +210,11 @@ line coefficients and a prediction. It reconstructs each
 number with standard-library
 `Fraction` and compares the final binary64 encodings on Wasm GC and
 JavaScript. It also checks the complete dot-product snapshot, including bits
-below the rounding point. Unit tests also cover non-finite inputs, merging a state with
+below the rounding point. For both the dot product and its mean the checker
+verifies binary32 and binary64 directed bounds, adjacency and tie breaking.
+A second calculation uses Float inputs for sums and products, then mixes
+them with one Double and compares the exact saved state. Unit tests
+also cover non-finite inputs, merging a state with
 itself, halfway cases, carry chains and cancellation across the full
 exponent range.
 

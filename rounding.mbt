@@ -38,37 +38,168 @@ fn ratio_exponent(n : BigInt, d : BigInt) -> Int32 {
 }
 
 ///|
-/// Round (numerator / denominator) * 2^scale directly to binary64.
-/// The caller supplies a positive denominator.
-fn rounded(numerator : BigInt, denominator : BigInt, scale : Int32) -> Double {
-  if numerator == 0N {
-    return 0.0
-  }
-  let sign = if numerator < 0N { 0x8000000000000000UL } else { 0UL }
-  let n = numerator.abs()
-  let e = ratio_exponent(n, denominator) + scale
-  if e > 1023 {
-    return (sign | 0x7ff0000000000000UL).reinterpret_as_double()
-  }
-  // At and below the smallest normal, adjacent values are 2^-1074 apart.
-  let binade = if e < -1022 { -1022 } else { e }
-  let shift = scale - (binade - 52)
-  let a = if shift > 0 { n << shift } else { n }
-  let b = if shift < 0 { denominator << -shift } else { denominator }
-  let q = a / b
-  let twice = (a - q * b) << 1
-  pack(sign, binade, q, twice.compare(b))
+/// Rounding for totals and means. Exact cancellation gives +0 in every
+/// mode. A nonzero result rounded to zero keeps its sign.
+#derive(Eq, Debug)
+pub(all) enum Rounding {
+  NearestEven
+  TowardZero
+  TowardNegative
+  TowardPositive
 }
 
 ///|
-/// Given the lower candidate and a comparison with the exact midpoint,
-/// share the same tie rule across rational and square-root readouts.
-fn pack(sign : UInt64, binade : Int32, q : BigInt, midpoint : Int32) -> Double {
-  let odd = (q & 1N) != 0N
-  let up = midpoint > 0 || (midpoint == 0 && odd)
-  let mantissa = q.to_uint64() + (if up { 1UL } else { 0UL })
-  // Include the implicit leading bit in this addition. A rounded carry
-  // then increments the exponent, including at the overflow boundary.
-  let base = (binade + 1022).to_uint64() << 52
-  (sign | (base + mantissa)).reinterpret_as_double()
+priv struct Format {
+  fraction : Int32
+  minimum : Int32
+  maximum : Int32
+  sign : UInt64
+  infinity : UInt64
+}
+
+///|
+let binary64 : Format = {
+  fraction: 52,
+  minimum: -1022,
+  maximum: 1023,
+  sign: 0x8000000000000000UL,
+  infinity: 0x7ff0000000000000UL,
+}
+
+///|
+let binary32 : Format = {
+  fraction: 23,
+  minimum: -126,
+  maximum: 127,
+  sign: 0x80000000UL,
+  infinity: 0x7f800000UL,
+}
+
+///|
+/// If we discarded a nonzero remainder, should we increase the magnitude?
+/// Both rational rounding and square-root rounding use the same tie rule.
+fn increment(
+  mode : Rounding,
+  negative : Bool,
+  lower : UInt64,
+  midpoint : Int32,
+) -> Bool {
+  match mode {
+    NearestEven => midpoint > 0 || (midpoint == 0 && (lower & 1UL) != 0UL)
+    TowardZero => false
+    TowardNegative => negative
+    TowardPositive => !negative
+  }
+}
+
+///|
+/// Round (numerator / denominator) * 2^scale to the destination format.
+/// The denominator is positive. The return value carries the raw bits.
+fn Format::encode(
+  self : Format,
+  numerator : BigInt,
+  denominator : BigInt,
+  scale : Int32,
+  mode : Rounding,
+) -> UInt64 {
+  if numerator == 0N {
+    return 0UL
+  }
+  let negative = numerator < 0N
+  let sign = if negative { self.sign } else { 0UL }
+  let n = numerator.abs()
+  let e = ratio_exponent(n, denominator) + scale
+  if e > self.maximum {
+    let largest = self.infinity - 1UL
+    return sign |
+      (if increment(mode, negative, largest, 1) {
+        self.infinity
+      } else {
+        largest
+      })
+  }
+  // Subnormals and the smallest normal share one spacing.
+  let binade = if e < self.minimum { self.minimum } else { e }
+  let shift = scale - (binade - self.fraction)
+  let a = if shift > 0 { n << shift } else { n }
+  let b = if shift < 0 { denominator << -shift } else { denominator }
+  let q = a / b
+  let remainder = a - q * b
+  let lower = q.to_uint64()
+  let up = remainder != 0N &&
+    increment(mode, negative, lower, (remainder << 1).compare(b))
+  // Include the hidden bit, so a carry increments the exponent too.
+  let base = (binade - self.minimum).to_uint64() << self.fraction
+  sign | (base + lower + (if up { 1UL } else { 0UL }))
+}
+
+///|
+fn rounded(numerator : BigInt, denominator : BigInt, scale : Int32) -> Double {
+  binary64
+  .encode(numerator, denominator, scale, NearestEven)
+  .reinterpret_as_double()
+}
+
+///|
+fn Accumulator::read(
+  self : Accumulator,
+  divisor : BigInt,
+  format : Format,
+  mode : Rounding,
+) -> UInt64 {
+  match self.special {
+    0 => format.encode(self.coefficient(), divisor, SCALE, mode)
+    1 => format.infinity
+    2 => format.infinity | format.sign
+    _ => format.infinity | (1UL << (format.fraction - 1))
+  }
+}
+
+///|
+/// Read a Double without changing the accumulated sum. Defaults to nearest
+/// with ties to even. The empty sum and exact cancellation give +0.
+pub fn Accumulator::total(
+  self : Accumulator,
+  rounding~ : Rounding = NearestEven,
+) -> Double {
+  self.read(1N, binary64, rounding).reinterpret_as_double()
+}
+
+///|
+/// Divide by the exact count before rounding. Empty batches have no mean.
+pub fn Accumulator::mean(
+  self : Accumulator,
+  rounding~ : Rounding = NearestEven,
+) -> Double? {
+  let n = self.count()
+  if n == 0N {
+    None
+  } else {
+    Some(self.read(n, binary64, rounding).reinterpret_as_double())
+  }
+}
+
+///|
+/// Round the exact total directly to a Float, including subnormal outputs.
+pub fn Accumulator::total_f32(
+  self : Accumulator,
+  rounding~ : Rounding = NearestEven,
+) -> Float {
+  Float::reinterpret_from_uint(self.read(1N, binary32, rounding).to_uint())
+}
+
+///|
+/// Round the exact mean directly to a Float. An empty batch gives None.
+pub fn Accumulator::mean_f32(
+  self : Accumulator,
+  rounding~ : Rounding = NearestEven,
+) -> Float? {
+  let n = self.count()
+  if n == 0N {
+    None
+  } else {
+    Some(
+      Float::reinterpret_from_uint(self.read(n, binary32, rounding).to_uint()),
+    )
+  }
 }

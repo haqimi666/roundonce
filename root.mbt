@@ -36,5 +36,8 @@ fn rounded_root(n : BigInt, d : BigInt, scale : Int32) -> Double {
   let q = floor_root(a / b)
   let twice_midpoint = (q << 1) + 1N
   let cmp = (a << 2).compare(twice_midpoint * twice_midpoint * b)
-  pack(0UL, binade, q, cmp)
+  let lower = q.to_uint64()
+  let up = increment(NearestEven, false, lower, cmp)
+  let base = (binade - binary64.minimum).to_uint64() << binary64.fraction
+  (base + lower + (if up { 1UL } else { 0UL })).reinterpret_as_double()
 }

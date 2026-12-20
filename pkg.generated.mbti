@@ -9,9 +9,13 @@ import {
 // Values
 pub fn dot(ArrayView[Double], ArrayView[Double]) -> Result[Double, LengthMismatch]
 
+pub fn dot_f32(ArrayView[Float], ArrayView[Float], rounding? : Rounding) -> Result[Float, LengthMismatch]
+
 pub fn mean(ArrayView[Double]) -> Double?
 
 pub fn sum(ArrayView[Double]) -> Double
+
+pub fn sum_f32(ArrayView[Float], rounding? : Rounding) -> Float
 
 // Errors
 
@@ -21,17 +25,21 @@ pub struct Accumulator {
 }
 pub fn Accumulator::add(Self, Double) -> Unit
 pub fn Accumulator::add_all(Self, ArrayView[Double]) -> Unit
+pub fn Accumulator::add_float_products(Self, ArrayView[Float], ArrayView[Float]) -> Result[Unit, LengthMismatch]
+pub fn Accumulator::add_floats(Self, ArrayView[Float]) -> Unit
 pub fn Accumulator::add_product(Self, Double, Double) -> Unit
 pub fn Accumulator::add_products(Self, ArrayView[Double], ArrayView[Double]) -> Result[Unit, LengthMismatch]
 pub fn Accumulator::copy(Self) -> Self
 pub fn Accumulator::count(Self) -> @bigint.BigInt
 pub fn Accumulator::from_array(ArrayView[Double]) -> Self
-pub fn Accumulator::mean(Self) -> Double?
+pub fn Accumulator::mean(Self, rounding? : Rounding) -> Double?
+pub fn Accumulator::mean_f32(Self, rounding? : Rounding) -> Float?
 pub fn Accumulator::merge(Self, Self) -> Unit
 pub fn Accumulator::new() -> Self
 pub fn Accumulator::restore(String, limit? : Int32) -> Result[Self, SnapshotError]
 pub fn Accumulator::snapshot(Self) -> String
-pub fn Accumulator::total(Self) -> Double
+pub fn Accumulator::total(Self, rounding? : Rounding) -> Double
+pub fn Accumulator::total_f32(Self, rounding? : Rounding) -> Float
 
 #derive(Eq, @debug.Debug)
 pub struct LengthMismatch {
@@ -86,6 +94,14 @@ pub fn PairedMoments::new() -> Self
 pub fn PairedMoments::pearson(Self) -> Double?
 pub fn PairedMoments::restore(String, limit? : Int32) -> Result[Self, SnapshotError]
 pub fn PairedMoments::snapshot(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Rounding {
+  NearestEven
+  TowardZero
+  TowardNegative
+  TowardPositive
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SampleError {

@@ -103,7 +103,7 @@ records. Each column passes the one-column checks. Additionally, put
 of the two spreads. Equality is required for at most two rows. For three
 rows, the determinant of the Gram matrix of the integer columns 1, x, y
 must be a square (x and y are measured in units of 2^-1074). These
-necessary checks cannot establish that larger batches really existed.
+necessary checks cannot prove that a batch of three or more rows exists.
 
 The fitted slope is D divided by the spread of x. Pearson correlation divides D by the
 square root of the product of the spreads.

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [wasm-gc, js]
+        target: [wasm-gc, js, native]
     env:
       BACKEND: ${{ matrix.target }}
     steps:
@@ -30,8 +30,10 @@ jobs:
       - run: moon run examples/residual --target "$BACKEND"
       - run: moon run examples/jitter --target "$BACKEND"
       - run: moon run examples/calibration --target "$BACKEND"
+      - run: moon run examples/precision --target "$BACKEND"
       - run: moon info && git diff --exit-code
       - name: Check published numerical libraries
+        if: matrix.target != 'native'
         working-directory: examples/compare
         run: |
           moon update

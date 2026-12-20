@@ -126,35 +126,6 @@ fn Accumulator::coefficient(self : Accumulator) -> BigInt {
 }
 
 ///|
-fn Accumulator::read(self : Accumulator, divisor : BigInt) -> Double {
-  match self.special {
-    0 => rounded(self.coefficient(), divisor, SCALE)
-    1 => 0x7ff0000000000000UL.reinterpret_as_double()
-    2 => 0xfff0000000000000UL.reinterpret_as_double()
-    _ => 0x7ff8000000000000UL.reinterpret_as_double()
-  }
-}
-
-///|
-/// Round the full sum to nearest, breaking ties to even. The empty sum
-/// and exact cancellation return +0. Reading leaves the state intact.
-pub fn Accumulator::total(self : Accumulator) -> Double {
-  self.read(1N)
-}
-
-///|
-/// Divide the exact total by the exact count before rounding.
-/// An empty batch has no mean.
-pub fn Accumulator::mean(self : Accumulator) -> Double? {
-  let n = self.count()
-  if n == 0N {
-    None
-  } else {
-    Some(self.read(n))
-  }
-}
-
-///|
 /// Sum a slice with one final rounding.
 pub fn sum(xs : ArrayView[Double]) -> Double {
   Accumulator::from_array(xs).total()
