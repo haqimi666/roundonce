@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import zlib
 
-from verify import exact, nearest
+from verify import check_root, exact, nearest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -96,10 +96,49 @@ def test_pair(writer, reader):
     run(reader, "show", seal("ro1:0:1p0"), reject=True)
     run(reader, "products", "1", reject=True)
     run(reader, "sum", "0x007", reject=True)
+    run(reader, "show", seal("rm1:2:0:1p0"), reject=True)
+    large_count = seal("ro1:" + "9" * 4081 + ":0")
+    require(len(large_count), 4096)
+    run(reader, "merge", large_count, large_count, reject=True)
+    grown = run(writer, "--limit", "4097", "merge", large_count, large_count)
+    require(len(grown), 4097)
+    require(run(reader, "--limit", "4097", "merge", grown), grown)
+    run(reader, "--limit", "-1", "show", grown, reject=True)
+
+
+def test_timestamps(js, wasm):
+    base = 1700000000000000
+    xs = [base, base, base + 1, base + 1]
+    values = list(map(str, xs))
+    s = Fraction(sum(xs))
+    q = Fraction(sum(x * x for x in xs))
+    expected = seal(f"rm1:4:{literal(s)}:{literal(q)}")
+    require(run(js, "moments", *values), expected)
+    for i in range(5):
+        left = run(wasm, "moments", *values[:i])
+        right = run(js, "moments", *values[i:])
+        message = run(wasm, "merge", right, left)
+        require(message, expected)
+        fields = {}
+        for line in run(js, "show", message).splitlines():
+            label, *parts = line.split()
+            fields[label] = int(parts[-1], 0)
+        require(fields["count"], 4)
+        require(fields["mean"], nearest(s / 4))
+        require(fields["variance"], nearest(Fraction(1, 4)))
+        require(fields["sample_variance"], nearest(Fraction(1, 3)))
+        check_root(Fraction(1, 4), fields["stddev"])
+        check_root(Fraction(1, 3), fields["sample_stddev"])
+        check_root(q / 4, fields["rms"])
+    run(wasm, "merge", expected, frame(1, Fraction(0)), reject=True)
+    run(js, "moments", "0x7ff0000000000000", reject=True)
+    run(js, "show", seal("rm1:2:1p10:1p0"), reject=True)
+    print("Every timestamp split produced one canonical sample and variance 1/3")
 
 
 if __name__ == "__main__":
     js, wasm = build("js"), build("wasm-gc")
     test_pair(js, wasm)
     test_pair(wasm, js)
+    test_timestamps(js, wasm)
     print("Restored both ways, including products below 2^-1074 and above 2^1024")

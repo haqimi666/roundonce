@@ -39,6 +39,29 @@ pub struct LengthMismatch {
   right : Int32
 }
 
+pub struct Moments {
+  // private fields
+}
+pub fn Moments::add(Self, Double) -> Result[Unit, SampleError]
+pub fn Moments::add_all(Self, ArrayView[Double]) -> Result[Unit, SampleError]
+pub fn Moments::copy(Self) -> Self
+pub fn Moments::count(Self) -> @bigint.BigInt
+pub fn Moments::from_array(ArrayView[Double]) -> Result[Self, SampleError]
+pub fn Moments::mean(Self) -> Double?
+pub fn Moments::merge(Self, Self) -> Unit
+pub fn Moments::new() -> Self
+pub fn Moments::restore(String, limit? : Int32) -> Result[Self, SnapshotError]
+pub fn Moments::rms(Self) -> Double?
+pub fn Moments::snapshot(Self) -> String
+pub fn Moments::stddev(Self, sample? : Bool) -> Double?
+pub fn Moments::total(Self) -> Double
+pub fn Moments::variance(Self, sample? : Bool) -> Double?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SampleError {
+  NonFinite(row~ : Int32, column~ : Int32)
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum SnapshotError {
   TooLong

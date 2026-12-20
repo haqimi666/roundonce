@@ -1,4 +1,12 @@
 ///|
+fn as_bits(value : Double?) -> String {
+  match value {
+    Some(x) => x.reinterpret_as_uint64().to_string()
+    None => "-1"
+  }
+}
+
+///|
 /// Send the actual input bits with the result. The checker does not need
 /// to trust the generator, reproduce its sequence or parse decimal floats.
 fn main {
@@ -112,8 +120,19 @@ fn main {
     }
     products.merge(parts[0])
     let mixed = products.total().reinterpret_as_uint64()
-    println(
-      "\{input.to_string()}\{total} \{mean} \{product} \{average} \{mixed}",
-    )
+    let initial = @roundonce.Moments::from_array(xs[:split]).unwrap()
+    let stats = @roundonce.Moments::restore(initial.snapshot()).unwrap()
+    stats.merge(@roundonce.Moments::from_array(xs[split:]).unwrap())
+    guard stats.mean().unwrap().reinterpret_as_uint64() == mean else {
+      abort("inconsistent sample mean")
+    }
+    let variance = as_bits(stats.variance())
+    let deviation = as_bits(stats.stddev())
+    let sample_variance = as_bits(stats.variance(sample=true))
+    let sample_deviation = as_bits(stats.stddev(sample=true))
+    let rms = as_bits(stats.rms())
+    let sums = "\{total} \{mean} \{product} \{average} \{mixed}"
+    let spread = "\{variance} \{deviation} \{sample_variance} \{sample_deviation} \{rms}"
+    println("\{input.to_string()}\{sums} \{spread}")
   }
 }

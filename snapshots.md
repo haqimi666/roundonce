@@ -42,6 +42,15 @@ pattern use `0x` followed by 16 hexadecimal digits. Decimal arguments
 are converted to Double before accumulation. A malformed argument or
 rejected state gives a diagnostic and exit code 2 in the executable.
 
+## Timestamps split between workers
+
+Run `moon run examples/checkpoint -- moments 1700000000000000 1700000000000000`
+for one worker and run the same command with both values increased by
+one for the other. Use `merge` on their two output lines and `show` on
+the result. The sample variance is 1/3 and the population variance is 1/4.
+The [jitter example](examples/jitter/main.mbt) also tries unequal splits.
+A merge rejects mixed kinds of records.
+
 ## Wire format
 
 One ASCII record, no whitespace or newline. The header `ro1` identifies
@@ -68,10 +77,26 @@ ro1:<term count>:<exact value>:<check>
   exceed the count times the square of the largest finite Double.
   The reader bounds exponents before shifting any integer.
 
+The sample version uses one shared count followed by two exact values.
+
+```text
+rm1:<count>:<sum>:<sum of squares>:<check>
+```
+
+Both fields must be finite. The reader checks the scalar grid, nonnegative
+sum of squares, matching parity in integer units, nonnegative spread
+`nQ − S²` and consistency of singleton and constant samples. For two readings,
+the sum and squared difference must reconstruct two binary64 values.
+For larger samples the reader checks necessary conditions, without
+proving that a given set of observations exists.
+
 The default read limit is 4,096 UTF-16 code units, enough for the full
 product range and practical counts. For very large counts produced by
 repeated self-merges, choose a suitable `limit=` on restore. The writer
-does not truncate the state. Expect `TooLong`, `BadFormat`,
+does not truncate the state. The example command applies the limit to
+both input and output. Put `--limit 8192` before a command to allow
+larger records, for example `--limit 8192 merge STATE1 STATE2`.
+An oversized result is rejected before printing. Expect `TooLong`, `BadFormat`,
 `BadChecksum` or `OutOfRange` on rejected records.
 
 The check catches common transmission errors. It cannot prove the origin

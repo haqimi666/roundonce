@@ -57,8 +57,15 @@ fn rounded(numerator : BigInt, denominator : BigInt, scale : Int32) -> Double {
   let b = if shift < 0 { denominator << -shift } else { denominator }
   let q = a / b
   let twice = (a - q * b) << 1
+  pack(sign, binade, q, twice.compare(b))
+}
+
+///|
+/// Given the lower candidate and a comparison with the exact midpoint,
+/// share the same tie rule across rational and square-root readouts.
+fn pack(sign : UInt64, binade : Int32, q : BigInt, midpoint : Int32) -> Double {
   let odd = (q & 1N) != 0N
-  let up = twice > b || (twice == b && odd)
+  let up = midpoint > 0 || (midpoint == 0 && odd)
   let mantissa = q.to_uint64() + (if up { 1UL } else { 0UL })
   // Include the implicit leading bit in this addition. A rounded carry
   // then increments the exponent, including at the overflow boundary.

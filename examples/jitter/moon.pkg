@@ -1,0 +1,5 @@
+import {
+  "haqimi666/roundonce",
+}
+
+pkgtype(kind: "executable")

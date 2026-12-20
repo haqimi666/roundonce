@@ -81,6 +81,32 @@ the destination untouched. Two empty slices give a zero dot product.
 Multiplying infinity by zero produces NaN. Finite products can cancel even
 if they exceed the Double range or fall below the smallest subnormal.
 
+## Would the same readings trigger the same alarm?
+
+Run `moon run examples/jitter`. Four microsecond timestamps differ from
+1,700,000,000,000,000 by 0, 0, 1 and 1. Their sample variance is 1/3 µs².
+The example saves one worker's state and restores it before merging. Each
+split stays below the 0.36 µs² alarm threshold.
+
+```mbt
+let s = @roundonce.Moments::from_array([10.0, 10.0, 11.0, 11.0]).unwrap()
+println(s.variance().unwrap())            // 0.25
+println(s.variance(sample=true).unwrap()) // 0.3333333333333333
+```
+
+`Moments` takes finite measurements. `add` and `add_all` report the
+zero-based row of a non-finite value and leave the state unchanged.
+`variance()` and `stddev()` default to population statistics. Passing
+`sample=true` requires at least two readings. Other readouts except
+`total()` and `count()` need at least one. Missing results use `None`.
+
+For count n, sum S and sum of squares Q, the population variance is
+`(nQ − S²) / n²`. All terms are exact up to the final division.
+`stddev()` and `rms()` compare the unrounded fraction with squared
+rounding midpoints. The standard deviation of two opposite maximum
+finite values is the maximum finite value even though the variance
+would display as infinity.
+
 ## Restart in another process
 
 `moon run examples/checkpoint -- sum 1 0.5` prints
@@ -118,7 +144,9 @@ python checks/exchange.py
 
 The checker sends the original bit patterns and results of 2,048 five-way
 reductions to Python, plus two-way dot products, product means and mixed
-sums. It reconstructs each number with standard-library
+sums. For each case it also checks the variance and standard deviation
+using both divisors, and the root mean square. It reconstructs each
+number with standard-library
 `Fraction` and compares the final binary64 encodings on Wasm GC and
 JavaScript. Unit tests also cover non-finite inputs, merging a state with
 itself, halfway cases, carry chains and cancellation across the full
