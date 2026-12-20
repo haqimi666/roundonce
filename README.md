@@ -1,0 +1,103 @@
+# RoundOnce
+
+The first worker sums `[2^200, 1]`. The second sums `[-2^200]`.
+Adding their two rounded subtotals gives **0**. Merging their states gives
+**1**, even if a worker has already displayed its subtotal.
+
+RoundOnce accumulates the exact values of binary64 inputs. Choose the batch
+size and merge tree independently of the result. It uses only MoonBit core.
+
+## Run the example
+
+```sh
+git clone https://github.com/haqimi666/roundonce.git
+cd roundonce
+moon run examples/shards
+```
+
+```text
+Rounded subtotals: 0
+Merged states: 1 over 3 readings
+Mean: 0.3333333333333333
+```
+
+To use the checkout in another project, place your application and this
+repository next to each other. In the application, create a `moon.work`
+with `members = [".", "../roundonce"]`. Add
+`"haqimi666/roundonce@0.1.0"` to the `import` block in `moon.mod` and
+`"haqimi666/roundonce"` to the package imports in `moon.pkg`.
+The [reference checker](https://github.com/haqimi666/roundonce/tree/main/checks) is a complete local consumer with the
+library one level up.
+
+```mbt
+let a = @roundonce.Accumulator::from_array([9007199254740992.0, 1.0])
+let b = @roundonce.Accumulator::from_array([0.0])
+a.merge(b)
+println(a.mean().unwrap()) // 3002399751580331
+println(a.total() / 3.0)   // 3002399751580330.5
+```
+
+## Pick a readout
+
+| Need | Call |
+| --- | --- |
+| One slice | `sum(xs)` or `mean(xs)` |
+| Several chunks | `Accumulator::new()`, then `add(x)` or `add_all(xs)` |
+| A partial result for another worker | `merge(other)` on the receiving state |
+| A separate branch | `copy()` before adding more terms |
+| A display value | `total()`, `mean()` or `count()` at any point |
+
+Assignment shares a mutable state. Give each worker its own accumulator.
+Self-merge doubles the number of readings and their sum. Count is a
+`BigInt`. An empty sum is +0 and an empty mean is `None`.
+A non-empty mean divides the exact sum by the count before rounding.
+This works even when the displayed sum overflows.
+
+Finite results round to nearest with ties to even. Exact zero becomes +0.
+A negative value that rounds to zero keeps its sign. An infinity dominates
+finite terms. Opposing infinities or any NaN yield NaN. Input order cannot
+recover an error already present in a source value or a rounded subtotal.
+
+## How it works
+
+Each finite Double has an integer significand and a power of two.
+[Words](words.mbt) adds the significand at its bit offset in an array of
+32-bit words, propagating carries as needed. Positive and negative terms
+have separate arrays. Merging adds the arrays and the counts. Readout
+subtracts the magnitudes, locates the adjacent representable values and
+[compares the exact remainder](rounding.mbt) to half the spacing.
+
+The state holds no input rows. Its width grows with the exponents present
+and logarithmically with the number of terms. A single add usually touches a
+few words. A long carry or a merge can visit the whole occupied range.
+For small, well-scaled inputs where the last bits do not matter, a normal
+floating-point loop has less overhead.
+
+## Check the result
+
+```sh
+moon check --deny-warn
+moon test
+moon test --target js --release
+python checks/verify.py
+```
+
+The checker sends the original bit patterns and results of 2,048 five-way
+reductions to Python. It reconstructs each number with standard-library
+`Fraction` and compares the final binary64 encodings on Wasm GC and
+JavaScript. Unit tests also cover non-finite inputs, merging a state with
+itself, halfway cases, carry chains and cancellation across the full
+exponent range.
+
+## Related work
+
+[Neal's paper](https://arxiv.org/abs/1505.05571) describes exact summation
+using superaccumulators. This implementation uses independent positive and
+negative word arrays. [fpcomp](https://mooncakes.io/docs/huanguan-Q/fpcomp)
+(Apache-2.0) provides error-free transforms and Kahan summation.
+[moon_floating](https://github.com/caimeox/mbmath) (Apache-2.0) can retain
+an exact finite sum using `RawMpf` arithmetic at precision zero. RoundOnce
+packages the state, count, merging and final rounding for Double streams.
+Both libraries serve as points of comparison. Neither is a dependency.
+
+[MIT license](LICENSE)

@@ -1,0 +1,5 @@
+/checks/
+_build/
+target/
+__pycache__/
+*.log
