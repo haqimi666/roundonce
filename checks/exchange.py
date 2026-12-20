@@ -2,9 +2,8 @@
 from fractions import Fraction
 from pathlib import Path
 import subprocess
-import zlib
 
-from verify import check_root, exact, nearest
+from verify import check_root, exact, frame, literal, nearest, seal
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,23 +24,6 @@ def run(command, *args, reject=False):
     if p.returncode != (2 if reject else 0):
         raise RuntimeError((command, args, p.stdout, p.stderr, p.returncode))
     return p.stdout.strip()
-
-
-def literal(value):
-    if not value:
-        return "0"
-    n = value.numerator
-    shift = (n & -n).bit_length() - 1
-    power = shift - (value.denominator.bit_length() - 1)
-    return f"{n >> shift:x}p{power}"
-
-
-def seal(body):
-    return f"{body}:{zlib.adler32(body.encode('ascii')):08x}"
-
-
-def frame(count, total):
-    return seal(f"ro1:{count}:{literal(total)}")
 
 
 def require(actual, expected):

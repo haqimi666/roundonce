@@ -1,12 +1,12 @@
 ///|
-/// A Double has 52 stored fraction bits. Its integer significand is
-/// measured in units of 2^(offset - 1074), including subnormals.
-fn significand(bits : UInt64, exponent : Int32) -> UInt64 {
-  let fraction = bits & 0xfffffffffffffUL
+/// The high 20 stored fraction bits and, for a normal value, the
+/// implicit leading bit. The low 32 fraction bits are used unchanged.
+fn high_part(top : UInt32, exponent : Int32) -> UInt32 {
+  let parsed = top & 0xfffffU
   if exponent == 0 {
-    fraction
+    parsed
   } else {
-    fraction | 0x10000000000000UL
+    parsed | 0x100000U
   }
 }
 
@@ -20,8 +20,8 @@ fn offset(exponent : Int32) -> Int32 {
 }
 
 ///|
-fn exponent(bits : UInt64) -> Int32 {
-  ((bits >> 52) & 0x7ffUL).to_int()
+fn exponent(top : UInt32) -> Int32 {
+  ((top >> 20) & 0x7ffU).reinterpret_as_int()
 }
 
 ///|

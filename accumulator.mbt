@@ -53,8 +53,8 @@ fn Accumulator::record(self : Accumulator) -> Unit {
 }
 
 ///|
-fn Accumulator::side(self : Accumulator, bits : UInt64) -> Words {
-  if bits >> 63 != 0UL {
+fn Accumulator::side(self : Accumulator, bits : UInt32) -> Words {
+  if bits >> 31 != 0U {
     self.negative
   } else {
     self.positive
@@ -62,8 +62,8 @@ fn Accumulator::side(self : Accumulator, bits : UInt64) -> Words {
 }
 
 ///|
-fn Accumulator::infinity(self : Accumulator, bits : UInt64) -> Unit {
-  let tag = if bits >> 63 == 0UL { 1 } else { 2 }
+fn Accumulator::infinity(self : Accumulator, bits : UInt32) -> Unit {
+  let tag = if bits >> 31 == 0U { 1 } else { 2 }
   self.special = self.special | tag
 }
 
@@ -72,15 +72,18 @@ fn Accumulator::infinity(self : Accumulator, bits : UInt64) -> Unit {
 pub fn Accumulator::add(self : Accumulator, value : Double) -> Unit {
   self.record()
   let bits = value.reinterpret_as_uint64()
-  let e = exponent(bits)
+  let hi = (bits >> 32).to_uint()
+  let e = exponent(hi)
   if e == 0x7ff {
     if value.is_nan() {
       self.special = 3
     } else {
-      self.infinity(bits)
+      self.infinity(hi)
     }
   } else if self.special == 0 {
-    self.side(bits).add(significand(bits, e), offset(e) - 1074 - SCALE)
+    self
+    .side(hi)
+    .deposit_pair(bits.to_uint(), high_part(hi, e), offset(e) - 1074 - SCALE)
   }
 }
 

@@ -1,4 +1,5 @@
 /checks/
+/examples/compare/
 _build/
 target/
 __pycache__/

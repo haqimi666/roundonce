@@ -118,6 +118,7 @@ fn main {
       d.reinterpret_as_uint64() == product else {
       abort("inconsistent dot product at case \{i}")
     }
+    let exact_product = products.snapshot()
     products.merge(parts[0])
     let mixed = products.total().reinterpret_as_uint64()
     let initial = @roundonce.Moments::from_array(xs[:split]).unwrap()
@@ -133,6 +134,6 @@ fn main {
     let rms = as_bits(stats.rms())
     let sums = "\{total} \{mean} \{product} \{average} \{mixed}"
     let spread = "\{variance} \{deviation} \{sample_variance} \{sample_deviation} \{rms}"
-    println("\{input.to_string()}\{sums} \{spread}")
+    println("\{input.to_string()}\{sums} \{spread} \{exact_product}")
   }
 }

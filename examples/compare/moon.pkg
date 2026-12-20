@@ -1,0 +1,13 @@
+import {
+  "haqimi666/roundonce",
+  "moonbitstack/moonnum",
+  "hxiuzheng/robust_stats",
+  "huanguan-Q/fpcomp",
+  "ks250206/moonScienceCore/stats",
+  "ks250206/moonScienceCore/numeric",
+  "CAIMEOX/moon_floating/libmp/mpf",
+}
+
+import {
+  "moonbitlang/core/bench",
+} for "wbtest"

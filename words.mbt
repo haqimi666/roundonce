@@ -13,6 +13,7 @@ fn Words::new() -> Words {
 ///|
 /// Add at most 32 bits shifted left by at most 31. Including the old
 /// 32-bit word, the first addition and every carry fit in UInt64.
+#cfg(not(target="js"))
 fn Words::deposit(self : Words, index : Int32, part : UInt64) -> Unit {
   let mut carry = part
   let mut i = index
@@ -28,11 +29,63 @@ fn Words::deposit(self : Words, index : Int32, part : UInt64) -> Unit {
 }
 
 ///|
-fn Words::add(self : Words, value : UInt64, offset : Int32) -> Unit {
-  let index = offset >> 5
-  let shift = offset & 31
-  self.deposit(index, (value & 0xffffffffUL) << shift)
-  self.deposit(index + 1, value >> 32 << shift)
+#cfg(not(target="js"))
+fn Words::deposit_pair(
+  self : Words,
+  low : UInt32,
+  high : UInt32,
+  bit : Int32,
+) -> Unit {
+  let index = bit >> 5
+  let shift = bit & 31
+  self.deposit(index, low.to_uint64() << shift)
+  self.deposit(index + 1, high.to_uint64() << shift)
+}
+
+///|
+/// On JavaScript use 32-bit additions throughout the carry chain.
+/// Insert one word and propagate the overflow bit.
+#cfg(target="js")
+fn Words::increment(self : Words, index : Int32, amount : UInt32) -> Unit {
+  let mut carry = amount
+  let mut i = index
+  while carry != 0U {
+    while i >= self.data.length() {
+      self.data.push(0U)
+    }
+    let next = self.data[i] + carry
+    self.data[i] = next
+    if next >= carry {
+      break
+    }
+    carry = 1U
+    i += 1
+  }
+}
+
+///|
+#cfg(target="js")
+fn Words::deposit_pair(
+  self : Words,
+  low : UInt32,
+  high : UInt32,
+  bit : Int32,
+) -> Unit {
+  let start = bit >> 5
+  let shift = bit & 31
+  if shift == 0 {
+    self.increment(start, low)
+    self.increment(start + 1, high)
+  } else {
+    self.increment(start, low << shift)
+    self.increment(start + 1, (high << shift) | (low >> (32 - shift)))
+    self.increment(start + 2, high >> (32 - shift))
+  }
+}
+
+///|
+fn Words::add(self : Words, value : UInt64, bit : Int32) -> Unit {
+  self.deposit_pair(value.to_uint(), (value >> 32).to_uint(), bit)
 }
 
 ///|
@@ -50,7 +103,9 @@ fn Words::merge(self : Words, other : Words) -> Unit {
     self.data[i] = t.to_uint()
     carry = t >> 32
   }
-  self.deposit(length, carry)
+  if carry != 0UL {
+    self.add(carry, length * 32)
+  }
 }
 
 ///|

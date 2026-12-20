@@ -7,16 +7,59 @@ pub struct LengthMismatch {
 }
 
 ///|
-/// Expand a 53-by-53-bit product in base 2^32. The two high parts
-/// have at most 21 bits, so the sum of the cross terms fits in 54.
-fn Words::product(self : Words, x : UInt64, y : UInt64, bit : Int32) -> Unit {
-  let xl = x & 0xffffffffUL
-  let yl = y & 0xffffffffUL
-  let xh = x >> 32
-  let yh = y >> 32
-  self.add(xl * yl, bit)
-  self.add(xh * yl + xl * yh, bit + 32)
-  self.add(xh * yh, bit + 64)
+/// A native 64-bit product handles two full 32-bit words. The high
+/// parts have at most 21 bits, so the cross terms fit in 54 bits.
+#cfg(not(target="js"))
+fn Words::product(
+  self : Words,
+  xl : UInt32,
+  xh : UInt32,
+  yl : UInt32,
+  yh : UInt32,
+  bit : Int32,
+) -> Unit {
+  self.add(xl.to_uint64() * yl.to_uint64(), bit)
+  self.add(
+    xh.to_uint64() * yl.to_uint64() + xl.to_uint64() * yh.to_uint64(),
+    bit + 32,
+  )
+  self.add(xh.to_uint64() * yh.to_uint64(), bit + 64)
+}
+
+///|
+/// JavaScript represents UInt64 operations with BigInt. Use 16-bit
+/// factors here. Both middle sums fit in one UInt32 and the final
+/// high word is the upper half of an unsigned 32-by-32 product.
+#cfg(target="js")
+fn Words::mul_add(self : Words, a : UInt32, b : UInt32, bit : Int32) -> Unit {
+  if a == 0U || b == 0U {
+    return
+  }
+  let a0 = a & 0xffffU
+  let b0 = b & 0xffffU
+  let a1 = a >> 16
+  let b1 = b >> 16
+  let low = a0 * b0
+  let t = a1 * b0 + (low >> 16)
+  let u = a0 * b1 + (t & 0xffffU)
+  let high = a1 * b1 + (t >> 16) + (u >> 16)
+  self.deposit_pair((u << 16) | (low & 0xffffU), high, bit)
+}
+
+///|
+#cfg(target="js")
+fn Words::product(
+  self : Words,
+  xl : UInt32,
+  xh : UInt32,
+  yl : UInt32,
+  yh : UInt32,
+  bit : Int32,
+) -> Unit {
+  self.mul_add(xl, yl, bit)
+  self.mul_add(xl, yh, bit + 32)
+  self.mul_add(xh, yl, bit + 32)
+  self.mul_add(xh, yh, bit + 64)
 }
 
 ///|
@@ -31,18 +74,26 @@ pub fn Accumulator::add_product(
   self.record()
   let a = x.reinterpret_as_uint64()
   let b = y.reinterpret_as_uint64()
-  let e = exponent(a)
-  let f = exponent(b)
+  let ax = (a >> 32).to_uint()
+  let bx = (b >> 32).to_uint()
+  let e = exponent(ax)
+  let f = exponent(bx)
   if e == 0x7ff || f == 0x7ff {
     if x.is_nan() || y.is_nan() || x == 0.0 || y == 0.0 {
       self.special = 3
     } else {
-      self.infinity(a ^ b)
+      self.infinity(ax ^ bx)
     }
   } else if self.special == 0 {
     self
-    .side(a ^ b)
-    .product(significand(a, e), significand(b, f), offset(e) + offset(f))
+    .side(ax ^ bx)
+    .product(
+      a.to_uint(),
+      high_part(ax, e),
+      b.to_uint(),
+      high_part(bx, f),
+      offset(e) + offset(f),
+    )
   }
 }
 

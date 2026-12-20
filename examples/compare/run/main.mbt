@@ -1,0 +1,4 @@
+///|
+fn main {
+  @comparison.compare()
+}

@@ -30,6 +30,16 @@ jobs:
       - run: moon run examples/residual --target "$BACKEND"
       - run: moon run examples/jitter --target "$BACKEND"
       - run: moon info && git diff --exit-code
+      - name: Check published numerical libraries
+        working-directory: examples/compare
+        run: |
+          moon update
+          moon fmt . run --check
+          moon check . run --target "$BACKEND" --deny-warn
+          moon test . --target "$BACKEND" --release
+          moon run run --target "$BACKEND" --release
+          moon bench . --target "$BACKEND" --build-only
+          moon info . run && git diff --exit-code
       - name: Compare with exact fractions
         working-directory: checks
         run: |

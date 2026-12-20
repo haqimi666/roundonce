@@ -4,6 +4,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import zlib
 
 
 def exact(bits):
@@ -42,6 +43,23 @@ def check_root(value, got):
             raise AssertionError(("root too low", got, value))
 
 
+def literal(value):
+    if not value:
+        return "0"
+    n = value.numerator
+    shift = (n & -n).bit_length() - 1
+    power = shift - (value.denominator.bit_length() - 1)
+    return f"{n >> shift:x}p{power}"
+
+
+def seal(body):
+    return f"{body}:{zlib.adler32(body.encode('ascii')):08x}"
+
+
+def frame(count, total):
+    return seal(f"ro1:{count}:{literal(total)}")
+
+
 def check(target):
     command = ["moon", "run", ".", "--target", target, "--release"]
     output = subprocess.check_output(command, cwd=Path(__file__).parent, text=True)
@@ -49,7 +67,8 @@ def check(target):
     if len(rows) != 2048:
         raise ValueError(f"expected 2048 rows, got {len(rows)}")
     for i, row in enumerate(rows):
-        values = list(map(int, row.split()))
+        fields, saved = row.rsplit(" ", 1)
+        values = list(map(int, fields.split()))
         *raw, total, mean, product, average, mixed = values[:-5]
         var, std, svar, sstd, rms = values[-5:]
         n, remainder = divmod(len(raw), 2)
@@ -59,6 +78,8 @@ def check(target):
         ys = list(map(exact, raw[n:]))
         s = sum(xs, Fraction())
         dot = sum((x * y for x, y in zip(xs, ys)), Fraction())
+        if saved != frame(n, dot):
+            raise AssertionError((i, "exact product state", saved, frame(n, dot)))
         expected = tuple(map(nearest, (s, s / n, dot, dot / n, s + dot)))
         got = total, mean, product, average, mixed
         if got != expected:

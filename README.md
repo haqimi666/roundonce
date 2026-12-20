@@ -119,7 +119,8 @@ and specifies the text format, limits and checks for damaged records.
 Each finite Double has an integer significand and a power of two.
 [Words](words.mbt) adds the significand at its bit offset in an array of
 32-bit words, propagating carries as needed. [Products](product.mbt) use
-the low 32 and high 21 bits of each significand. Their partial products
+the low 32 and high 21 bits of each significand. JavaScript splits these
+into 16-bit factors for multiplication. The partial products
 accumulate at the sum of the two input offsets in units of 2^-2148.
 Positive and negative terms have separate arrays. Merging adds the arrays
 and the counts. Readout
@@ -148,7 +149,8 @@ sums. For each case it also checks the variance and standard deviation
 using both divisors, and the root mean square. It reconstructs each
 number with standard-library
 `Fraction` and compares the final binary64 encodings on Wasm GC and
-JavaScript. Unit tests also cover non-finite inputs, merging a state with
+JavaScript. It also checks the complete dot-product snapshot, including bits
+below the rounding point. Unit tests also cover non-finite inputs, merging a state with
 itself, halfway cases, carry chains and cancellation across the full
 exponent range.
 
@@ -161,6 +163,9 @@ negative word arrays. [fpcomp](https://mooncakes.io/docs/huanguan-Q/fpcomp)
 [moon_floating](https://github.com/caimeox/mbmath) (Apache-2.0) can retain
 an exact finite sum using `RawMpf` arithmetic at precision zero. RoundOnce
 packages the state, count, merging and final rounding for Double streams.
-Both libraries serve as points of comparison. Neither is a dependency.
+The [comparison project](https://github.com/haqimi666/roundonce/tree/main/examples/compare)
+calls five published MoonBit libraries. Try splitting four timestamps at
+different positions, or compare the cost of a dot product with and without
+preconverted multiprecision inputs. These dependencies stay in the example.
 
 [MIT license](LICENSE)

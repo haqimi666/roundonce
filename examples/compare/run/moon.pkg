@@ -1,0 +1,5 @@
+import {
+  "local/roundonce_compare" @comparison,
+}
+
+pkgtype(kind: "executable")
