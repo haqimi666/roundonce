@@ -141,6 +141,15 @@ rounding midpoints. The standard deviation of two opposite maximum
 finite values is the maximum finite value even though the variance
 would display as infinity.
 
+## Work with MoonVec arrays
+
+The [MoonVec example](https://github.com/haqimi666/roundonce/tree/main/examples/interop)
+collects two non-adjacent channels from a table. Split it across workers,
+combine the per-channel sums and compute a weighted dot product with a
+broadcast view. The adapter accepts negative strides and transposed views
+and returns F32 or F64 arrays. Call `cell(index)` to get a separate
+accumulator for one channel.
+
 ## Interpolate a counter from two batches
 
 A counter advances every three microseconds. The timestamps start near

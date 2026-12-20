@@ -1,0 +1,6 @@
+import {
+  "local/roundonce_moonvec" @axes,
+  "moonbitstack/moonvec",
+}
+
+pkgtype(kind: "executable")

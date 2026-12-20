@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/roundonce_moonvec"
+
+import {
+  "haqimi666/roundonce",
+  "moonbitlang/core/bigint",
+  "moonbitstack/moonvec",
+}
+
+// Values
+pub fn dots(@moonvec.NDArray, @moonvec.NDArray, axis~ : Int32) -> AxisBatch raise @moonvec.Refused
+
+pub fn sums(@moonvec.NDArray, axis~ : Int32) -> AxisBatch raise @moonvec.Refused
+
+// Errors
+
+// Types and methods
+pub struct AxisBatch {
+  // private fields
+}
+pub fn AxisBatch::cell(Self, ArrayView[Int32]) -> @roundonce.Accumulator raise @moonvec.Refused
+pub fn AxisBatch::count(Self) -> @bigint.BigInt
+pub fn AxisBatch::means(Self, dtype? : @moonvec.DType, rounding? : @roundonce.Rounding) -> @moonvec.NDArray raise @moonvec.Refused
+pub fn AxisBatch::merge(Self, Self) -> Unit raise @moonvec.Refused
+pub fn AxisBatch::shape(Self) -> Array[Int32]
+pub fn AxisBatch::totals(Self, dtype? : @moonvec.DType, rounding? : @roundonce.Rounding) -> @moonvec.NDArray raise @moonvec.Refused
+
+// Type aliases
+
+// Traits

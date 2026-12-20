@@ -43,6 +43,15 @@ jobs:
           moon run run --target "$BACKEND" --release
           moon bench . --target "$BACKEND" --build-only
           moon info . run && git diff --exit-code
+      - name: Reduce MoonVec slices and broadcast views
+        if: matrix.target != 'native'
+        working-directory: examples/interop
+        run: |
+          moon fmt . run --check
+          moon check . run --target "$BACKEND" --deny-warn
+          moon test . --target "$BACKEND" --release
+          moon run run --target "$BACKEND" --release
+          moon info . run && git diff --exit-code
       - name: Compare with exact fractions
         working-directory: checks
         run: |
