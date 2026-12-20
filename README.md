@@ -141,6 +141,20 @@ rounding midpoints. The standard deviation of two opposite maximum
 finite values is the maximum finite value even though the variance
 would display as infinity.
 
+## Group readings across worker threads
+
+The [Node command](https://github.com/haqimi666/roundonce/tree/main/examples/workers)
+reads newline-delimited JSON from files or standard input. Each worker
+sends one checkpoint per group in a batch. The coordinator can print
+statistics or save the exact states to use alongside the next file.
+
+```sh
+cd examples/workers
+moon build . --target js --release
+node run.mjs --workers 3 --batch 2 example.jsonl
+node run.mjs --states example.jsonl
+```
+
 ## Work with MoonVec arrays
 
 The [MoonVec example](https://github.com/haqimi666/roundonce/tree/main/examples/interop)

@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/roundonce_workers"
+
+import {
+  "haqimi666/roundonce",
+}
+
+// Values
+pub fn add(@roundonce.Moments, Double) -> Bool
+
+pub fn combine(@roundonce.Moments, String) -> Bool
+
+pub fn combine_worker(@roundonce.Moments, String) -> Bool
+
+pub fn create() -> @roundonce.Moments
+
+pub fn report(@roundonce.Moments) -> String
+
+pub fn save(@roundonce.Moments) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

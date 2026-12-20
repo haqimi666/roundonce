@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "moon build . --target js --release",
+    "pretest": "npm run build",
+    "test": "python verify_workers.py"
+  }
+}

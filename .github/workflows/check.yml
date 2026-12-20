@@ -59,6 +59,16 @@ jobs:
           moon check . --deny-warn --target "$BACKEND"
           moon info . && git diff --exit-code
           python3 verify.py "$BACKEND"
+      - name: Merge grouped readings across Node workers
+        if: matrix.target == 'js'
+        working-directory: examples/workers
+        run: |
+          moon fmt . --check
+          moon check . --target js --deny-warn
+          moon build . --target js --release
+          moon test . --target js --release
+          moon info . && git diff --exit-code
+          python3 verify_workers.py
       - name: Exchange checkpoints between Node and Wasm GC
         if: matrix.target == 'js'
         run: python3 checks/exchange.py
