@@ -39,6 +39,13 @@ pub struct LengthMismatch {
   right : Int32
 }
 
+pub struct Line {
+  // private fields
+}
+pub fn Line::intercept(Self) -> Double
+pub fn Line::predict(Self, Double) -> Result[Double, SampleError]
+pub fn Line::slope(Self) -> Double
+
 pub struct Moments {
   // private fields
 }
@@ -56,6 +63,29 @@ pub fn Moments::snapshot(Self) -> String
 pub fn Moments::stddev(Self, sample? : Bool) -> Double?
 pub fn Moments::total(Self) -> Double
 pub fn Moments::variance(Self, sample? : Bool) -> Double?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PairError {
+  DifferentLengths(LengthMismatch)
+  NonFinite(row~ : Int32, column~ : Int32)
+}
+
+pub struct PairedMoments {
+  // private fields
+}
+pub fn PairedMoments::add(Self, Double, Double) -> Result[Unit, PairError]
+pub fn PairedMoments::add_all(Self, ArrayView[Double], ArrayView[Double]) -> Result[Unit, PairError]
+pub fn PairedMoments::copy(Self) -> Self
+pub fn PairedMoments::count(Self) -> @bigint.BigInt
+pub fn PairedMoments::covariance(Self, sample? : Bool) -> Double?
+pub fn PairedMoments::fit_y_on_x(Self) -> Line?
+pub fn PairedMoments::from_arrays(ArrayView[Double], ArrayView[Double]) -> Result[Self, PairError]
+pub fn PairedMoments::marginals(Self) -> (Moments, Moments)
+pub fn PairedMoments::merge(Self, Self) -> Unit
+pub fn PairedMoments::new() -> Self
+pub fn PairedMoments::pearson(Self) -> Double?
+pub fn PairedMoments::restore(String, limit? : Int32) -> Result[Self, SnapshotError]
+pub fn PairedMoments::snapshot(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SampleError {

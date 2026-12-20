@@ -60,6 +60,30 @@ def frame(count, total):
     return seal(f"ro1:{count}:{literal(total)}")
 
 
+def check_pairs(case, xs, ys, mx, xx, results):
+    n = len(xs)
+    my = sum(ys, Fraction()) / n
+    yy = sum((y - my) ** 2 for y in ys)
+    xy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    cov, sample, r, slope, intercept, prediction = results
+    if cov != nearest(xy / n) or sample != (nearest(xy / (n - 1)) if n > 1 else -1):
+        raise AssertionError((case, "covariance", cov, sample))
+    if not xx or not yy:
+        if r != -1:
+            raise AssertionError((case, "undefined correlation", r))
+    else:
+        if r < 0 or (r >> 63) != int(xy < 0):
+            raise AssertionError((case, "correlation sign", r))
+        check_root(xy * xy / (xx * yy), r & ((1 << 63) - 1))
+    expected = (-1, -1, -1)
+    if xx:
+        m = xy / xx
+        # Center the query before applying the exact slope.
+        expected = tuple(map(nearest, (m, my - m * mx, my + m * (xs[0] - mx))))
+    if (slope, intercept, prediction) != expected:
+        raise AssertionError((case, "line", results[3:], expected))
+
+
 def check(target):
     command = ["moon", "run", ".", "--target", target, "--release"]
     output = subprocess.check_output(command, cwd=Path(__file__).parent, text=True)
@@ -69,6 +93,7 @@ def check(target):
     for i, row in enumerate(rows):
         fields, saved = row.rsplit(" ", 1)
         values = list(map(int, fields.split()))
+        values, pairs = values[:-6], values[-6:]
         *raw, total, mean, product, average, mixed = values[:-5]
         var, std, svar, sstd, rms = values[-5:]
         n, remainder = divmod(len(raw), 2)
@@ -88,6 +113,7 @@ def check(target):
         mu = s / n
         deviations = sum((x - mu) ** 2 for x in xs)
         squares = sum(x * x for x in xs)
+        check_pairs(i, xs, ys, mu, deviations, pairs)
         if var != nearest(deviations / n):
             raise AssertionError((i, "variance", var))
         check_root(deviations / n, std)
@@ -99,7 +125,7 @@ def check(target):
             if svar != nearest(deviations / (n - 1)):
                 raise AssertionError((i, "sample variance", svar))
             check_root(deviations / (n - 1), sstd)
-    print(f"{target}: {len(rows)} cases, 10 readouts each checked with Fraction")
+    print(f"{target}: {len(rows)} cases, 16 readouts each checked with Fraction")
 
 
 if __name__ == "__main__":

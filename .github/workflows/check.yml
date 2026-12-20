@@ -29,6 +29,7 @@ jobs:
       - run: moon run examples/shards --target "$BACKEND"
       - run: moon run examples/residual --target "$BACKEND"
       - run: moon run examples/jitter --target "$BACKEND"
+      - run: moon run examples/calibration --target "$BACKEND"
       - run: moon info && git diff --exit-code
       - name: Check published numerical libraries
         working-directory: examples/compare

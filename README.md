@@ -107,6 +107,31 @@ rounding midpoints. The standard deviation of two opposite maximum
 finite values is the maximum finite value even though the variance
 would display as infinity.
 
+## Interpolate a counter from two batches
+
+A counter advances every three microseconds. The timestamps start near
+1.7 × 10¹⁵. Fit a line, then evaluate it one microsecond after the first
+reading. Run `moon run examples/calibration` to see what a pair of
+rounded coefficients loses.
+
+```text
+Rounded coefficients: 0.375
+Direct prediction: 0.3333333333333333
+Correlation: 1
+```
+
+`PairedMoments` keeps the two sums, two sums of squares and one sum of
+products. Call `add(x, y)` or `add_all(xs, ys)` and check the returned
+`Result`. Unequal lengths or a non-finite input leave the batch unchanged.
+`marginals()` gives independent copies of the two column summaries.
+
+* `covariance()` uses the population divisor. Use `sample=true` for n−1.
+* `pearson()` returns `None` if either column is constant or empty.
+* `fit_y_on_x()` requires at least two distinct x values. The resulting
+  line retains the exact ratio for the slope and intercept. Use
+  `line.predict(x)` with a finite input for one rounding at the end.
+  `line.slope()` and `line.intercept()` round the coefficients separately.
+
 ## Restart in another process
 
 `moon run examples/checkpoint -- sum 1 0.5` prints
@@ -146,7 +171,8 @@ python checks/exchange.py
 The checker sends the original bit patterns and results of 2,048 five-way
 reductions to Python, plus two-way dot products, product means and mixed
 sums. For each case it also checks the variance and standard deviation
-using both divisors, and the root mean square. It reconstructs each
+using both divisors, the root mean square, paired covariance, correlation,
+line coefficients and a prediction. It reconstructs each
 number with standard-library
 `Fraction` and compares the final binary64 encodings on Wasm GC and
 JavaScript. It also checks the complete dot-product snapshot, including bits

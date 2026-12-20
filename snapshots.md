@@ -90,8 +90,26 @@ the sum and squared difference must reconstruct two binary64 values.
 For larger samples the reader checks necessary conditions, without
 proving that a given set of observations exists.
 
-The default read limit is 4,096 UTF-16 code units, enough for the full
-product range and practical counts. For very large counts produced by
+The paired version records both columns and the sum of products.
+
+```text
+rp1:<count>:<sum x>:<sum x²>:<sum y>:<sum y²>:<sum xy>:<check>
+```
+
+Try `moon run examples/checkpoint -- pairs 0 5 3 6` for the two points
+(0, 5) and (3, 6). The same `merge` and `show` commands work for these
+records. Each column passes the one-column checks. Additionally, put
+`D = n·sum(xy) − sum(x)·sum(y)`. Its square must be at most the product
+of the two spreads. Equality is required for at most two rows. For three
+rows, the determinant of the Gram matrix of the integer columns 1, x, y
+must be a square (x and y are measured in units of 2^-1074). These
+necessary checks cannot establish that larger batches really existed.
+
+The fitted slope is D divided by the spread of x. Pearson correlation divides D by the
+square root of the product of the spreads.
+
+The default read limit is 4,096 UTF-16 code units for `ro1` and `rm1`
+and 8,192 for `rp1`, enough for the full product range and practical counts. For very large counts produced by
 repeated self-merges, choose a suitable `limit=` on restore. The writer
 does not truncate the state. The example command applies the limit to
 both input and output. Put `--limit 8192` before a command to allow

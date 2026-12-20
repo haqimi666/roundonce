@@ -79,6 +79,24 @@ fn show_moments(s : @roundonce.Moments) -> Unit {
 }
 
 ///|
+fn show_pairs(s : @roundonce.PairedMoments) -> Unit {
+  println("count \{s.count()}")
+  print_optional("covariance", s.covariance())
+  print_optional("sample_covariance", s.covariance(sample=true))
+  print_optional("pearson", s.pearson())
+  match s.fit_y_on_x() {
+    None => {
+      print_optional("slope", None)
+      print_optional("intercept", None)
+    }
+    Some(line) => {
+      print_number("slope", line.slope())
+      print_number("intercept", line.intercept())
+    }
+  }
+}
+
+///|
 fn emit(text : String, limit : Int32) -> Unit {
   if text.length() > limit {
     stop("Result exceeds snapshot limit. Increase --limit and rerun.")
@@ -105,13 +123,33 @@ fn main {
   }
   if args.length() <= pos {
     println(
-      "[--limit N] sum X... | products X Y... | moments X... | merge STATE... | show STATE",
+      "[--limit N] sum X... | products X Y... | moments X... | pairs X Y... | merge STATE... | show STATE",
     )
     return
   }
   let inputs = args[pos + 1:]
+  if pos == first_arg() &&
+    (
+      args[pos] == "pairs" ||
+      (inputs.length() > 0 && inputs[0].has_prefix("rp1:"))
+    ) {
+    limit = 8192
+  }
   let acc = @roundonce.Accumulator::new()
   match args[pos] {
+    "pairs" => {
+      let batch = @roundonce.PairedMoments::new()
+      if inputs.length() % 2 != 0 {
+        stop("Expected pairs")
+      }
+      for i = 0; i < inputs.length(); i = i + 2 {
+        if batch.add(number(inputs[i]), number(inputs[i + 1])) is Err(_) {
+          stop("Expected finite pairs")
+        }
+      }
+      emit(batch.snapshot(), limit)
+      return
+    }
     "moments" => {
       let stats = @roundonce.Moments::new()
       for s in inputs {
@@ -135,6 +173,14 @@ fn main {
       }
     }
     "merge" => {
+      if inputs.length() > 0 && inputs[0].has_prefix("rp1:") {
+        let batch = @roundonce.PairedMoments::new()
+        for s in inputs {
+          batch.merge(checked(@roundonce.PairedMoments::restore(s, limit~)))
+        }
+        emit(batch.snapshot(), limit)
+        return
+      }
       if inputs.length() > 0 && inputs[0].has_prefix("rm1:") {
         let stats = @roundonce.Moments::new()
         for s in inputs {
@@ -150,6 +196,12 @@ fn main {
     "show" => {
       if inputs.length() != 1 {
         stop("Expected one snapshot")
+      }
+      if inputs[0].has_prefix("rp1:") {
+        show_pairs(
+          checked(@roundonce.PairedMoments::restore(inputs[0], limit~)),
+        )
+        return
       }
       if inputs[0].has_prefix("rm1:") {
         show_moments(checked(@roundonce.Moments::restore(inputs[0], limit~)))

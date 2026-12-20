@@ -134,6 +134,23 @@ fn main {
     let rms = as_bits(stats.rms())
     let sums = "\{total} \{mean} \{product} \{average} \{mixed}"
     let spread = "\{variance} \{deviation} \{sample_variance} \{sample_deviation} \{rms}"
-    println("\{input.to_string()}\{sums} \{spread} \{exact_product}")
+    let start = @roundonce.PairedMoments::from_arrays(xs[:split], ys[:split]).unwrap()
+    let other = @roundonce.PairedMoments::from_arrays(xs[split:], ys[split:]).unwrap()
+    let paired = @roundonce.PairedMoments::restore(start.snapshot()).unwrap()
+    paired.merge(other)
+    let cov = as_bits(paired.covariance())
+    let scov = as_bits(paired.covariance(sample=true))
+    let r = as_bits(paired.pearson())
+    let fit = match paired.fit_y_on_x() {
+      None => "-1 -1 -1"
+      Some(line) => {
+        let m = line.slope().reinterpret_as_uint64()
+        let b = line.intercept().reinterpret_as_uint64()
+        let pred = line.predict(xs[0]).unwrap().reinterpret_as_uint64()
+        "\{m} \{b} \{pred}"
+      }
+    }
+    let summary = "\{cov} \{scov} \{r} \{fit}"
+    println("\{input.to_string()}\{sums} \{spread} \{summary} \{exact_product}")
   }
 }
