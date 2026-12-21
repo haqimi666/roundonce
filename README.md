@@ -7,7 +7,43 @@ Adding their two rounded subtotals gives **0**. Merging their states gives
 RoundOnce accumulates the exact values of binary64 inputs. Choose the batch
 size and merge tree independently of the result. It uses only MoonBit core.
 
-## Run the example
+## Install from Mooncakes
+
+Run this in your MoonBit module. To try it in an empty directory, first
+create a `moon.mod` file with one line, `name = "demo/example"`.
+
+```sh
+moon add haqimi666/roundonce@0.1.0
+```
+
+Put these two files next to `moon.mod`.
+
+`moon.pkg`
+
+```text
+import {
+  "haqimi666/roundonce",
+}
+
+pkgtype(kind: "executable")
+```
+
+`main.mbt`
+
+```mbt
+fn main {
+  let a = @roundonce.Accumulator::from_array([9007199254740992.0, 1.0])
+  let b = @roundonce.Accumulator::from_array([-9007199254740992.0])
+  a.merge(b)
+  println(a.total())
+}
+```
+
+Run `moon run .`. It prints `1`. At 2^53, adding 1 to a `Double` would
+leave it unchanged. The accumulator keeps that unit until the two large
+values cancel.
+
+## Run from a checkout
 
 ```sh
 git clone https://github.com/haqimi666/roundonce.git
@@ -201,21 +237,21 @@ products. Call `add(x, y)` or `add_all(xs, ys)` and check the returned
 
 `moon run examples/checkpoint -- sum 1 0.5` prints
 `ro1:2:3p-1:107802ba`. Another worker can resume from that line. The
-[checkpoint guide](snapshots.md) walks through a Node to Wasm GC handoff
+[checkpoint guide](https://github.com/haqimi666/roundonce/blob/main/snapshots.md) walks through a Node to Wasm GC handoff
 and specifies the text format, limits and checks for damaged records.
 
 ## How it works
 
 Each finite Double has an integer significand and a power of two.
-[Words](words.mbt) adds the significand at its bit offset in an array of
-32-bit words, propagating carries as needed. [Products](product.mbt) use
+[Words](https://github.com/haqimi666/roundonce/blob/main/words.mbt) adds the significand at its bit offset in an array of
+32-bit words, propagating carries as needed. [Products](https://github.com/haqimi666/roundonce/blob/main/product.mbt) use
 the low 32 and high 21 bits of each significand. JavaScript splits these
 into 16-bit factors for multiplication. The partial products
 accumulate at the sum of the two input offsets in units of 2^-2148.
 Positive and negative terms have separate arrays. Merging adds the arrays
 and the counts. Readout
 subtracts the magnitudes, locates the adjacent representable values and
-[compares the exact remainder](rounding.mbt) to half the spacing.
+[compares the exact remainder](https://github.com/haqimi666/roundonce/blob/main/rounding.mbt) to half the spacing.
 
 The state holds no input rows. Its width grows with the exponents present
 and logarithmically with the number of terms. A single add usually touches a
@@ -263,4 +299,4 @@ calls five published MoonBit libraries. Try splitting four timestamps at
 different positions, or compare the cost of a dot product with and without
 preconverted multiprecision inputs. These dependencies stay in the example.
 
-[MIT license](LICENSE)
+[MIT license](https://github.com/haqimi666/roundonce/blob/main/LICENSE)
